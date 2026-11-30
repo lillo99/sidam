@@ -122,6 +122,6 @@
   const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
   dl("eudamed_secure_TUTTI_" + TUTTI.length + ".csv", "\ufeff" + col.join(";") + "\n" + TUTTI.map((r) => col.map((c) => q(r[c])).join(";")).join("\n"), "text/csv");
   dl("eudamed_secure_PTS_legacy_" + rows.length + ".csv", "﻿" + col.join(";") + "\n" + rows.map((r) => col.map((c) => q(r[c])).join(";")).join("\n"), "text/csv");
-  const stati = [...new Set(rows.map((r) => r.state))].join(", ");
-  console.log("%cFine: " + rows.length + " codici (state: " + stati + "; date dal " + (rows[rows.length - 1] || {}).date + " al " + (rows[0] || {}).date + "). Mandami il file: lo confronto con Swissdamed.", "font-weight:bold;color:#2e7d32");
+  const stati = [...new Set(TUTTI.map((r) => r.state))].join(", ");
+  console.log("%cFine: " + TUTTI.length + " codici (di cui PTS legacy " + rows.length + "; state: " + stati + "). Mandami i file eudamed_secure_TUTTI e PTS_legacy.", "font-weight:bold;color:#2e7d32");
 })();
