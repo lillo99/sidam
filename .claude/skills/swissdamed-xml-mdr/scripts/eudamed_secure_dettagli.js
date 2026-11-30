@@ -1,9 +1,9 @@
-// EUDAMED area riservata - dettagli di tutti gli UDI-DI dell'elenco filtrato (es. State = Submitted)  v3 (paginazione corretta, 30/11)
+// EUDAMED area riservata - dettagli di tutti gli UDI-DI dell'elenco filtrato (es. State = Submitted)  v4 (pagine sfogliate a mano, 30/11)
 // Pagina: https://webgate.ec.europa.eu/eudamed/secure#/devices/udiDi/management  (loggato, attore Sorin Group Italia)
 // Uso (Chrome o Edge):
 //   1) imposta il filtro State = Submitted e premi "Apply filters" (si vede "Showing 1 to 20 of N entries")
 //   2) F12 -> Console -> incolla tutto -> Invio  (se blocca: allow pasting)
-// Fase 1: scorre tutte le pagine dell'elenco (pulsante Next) e raccoglie i link "View data" di ogni UDI-DI.
+// Fase 1: TU premi Next pagina per pagina; lo script legge ogni pagina e raccoglie i link "View data" (pannello in basso a destra). Alla fine premi "Avvia dettagli".
 // Fase 2: apre uno per uno i dettagli (View data), legge la pagina e le risposte dati che EUDAMED carica, passa al successivo.
 //         Non serve tornare all'elenco ne rimettere il filtro: i link sono gia raccolti.
 // Salva un file ogni 25 codici: eudamed_secure_dettagli_parteN_<n>.json (mandami tutte le parti).
@@ -61,21 +61,26 @@
   const totPag = +((document.body.innerText.match(/of\s+(\d+)\s+entries/i) || [, 0])[1]);
   if (!st.links.length || (/devices\/udiDi\/management/i.test(location.hash) && totPag > st.links.length)) {
     if (!/devices\/udiDi\/management/i.test(location.hash)) { alert("Apri l'elenco (Manage your device details) con il filtro State = Submitted e rilancia."); return; }
-    const tot = (document.body.innerText.match(/of\s+(\d+)\s+entries/i) || [, "?"])[1];
-    console.log("%cFase 1: raccolgo i link dall'elenco (" + tot + " voci)...", "font-weight:bold");
-    for (let p = 1; p < 500 && !fermo; p++) {
-      const righe = leggiPagina();
-      for (const r of righe) if (!st.links.some((x) => x.href === r.href)) st.links.push(r);
-      console.log("Pagina " + p + ": " + righe.length + " codici (totale " + st.links.length + ")");
-      const next = document.querySelector("nav[aria-label='udidis-pagination'] li.next button") || document.querySelector("ul.pagination li.next button")
-        || [...document.querySelectorAll("button")].find((b) => /^\s*next\s*$/i.test(b.textContent) && b.offsetParent !== null);
-      if (!next || next.disabled || next.closest("li.disabled")) break;
-      const prima = firma(); next.click();
-      for (let k = 0; k < 60 && firma() === prima; k++) await sleep(500);
-      await sleep(1500);
-    }
-    persist();
-    console.log("Link raccolti: " + st.links.length + (tot !== "?" ? " (attesi " + tot + ")" : ""));
+    // raccolta MANUALE: tu passi alla pagina successiva (Next), lo script legge ogni pagina che compare
+    const box = document.createElement("div");
+    box.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:99999;background:#fff;border:2px solid #2e7d32;border-radius:6px;padding:8px 10px;font:13px sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);max-width:280px";
+    box.innerHTML = '<b>Raccolta codici EUDAMED</b><div id="eudCnt" style="margin:4px 0"></div><div style="color:#555">Premi <b>Next</b> nell\'elenco per ogni pagina. Alla fine premi:</div><button id="eudGo" type="button" style="margin-top:6px">Avvia dettagli</button>';
+    document.body.appendChild(box);
+    const cnt = box.querySelector("#eudCnt");
+    let viste = new Set(), ultima = "";
+    const aggiorna = () => {
+      const righe = leggiPagina(); const f = righe.map((x) => x.udi).join("|");
+      if (f && f !== ultima) { ultima = f; for (const r of righe) if (!st.links.some((x) => x.href === r.href)) st.links.push(r); viste.add(f); persist();
+        console.log("Pagina letta: " + righe.length + " codici (totale " + st.links.length + "/" + (totPag || "?") + ")"); }
+      cnt.textContent = "Codici raccolti: " + st.links.length + " / " + (totPag || "?") + "  (pagine lette: " + viste.size + ")";
+    };
+    aggiorna();
+    await new Promise((res) => {
+      const t = setInterval(aggiorna, 800);
+      box.querySelector("#eudGo").onclick = () => { clearInterval(t); res(); };
+    });
+    box.remove();
+    console.log("Link raccolti: " + st.links.length + (totPag ? " (attesi " + totPag + ")" : ""));
     dl("eudamed_secure_elenco_" + st.links.length + ".json", st.links);
   } else console.log("Ripresa: " + Object.keys(st.fatti).length + "/" + st.links.length + " codici gia fatti.");
 
