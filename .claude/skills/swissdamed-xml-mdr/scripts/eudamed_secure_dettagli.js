@@ -1,4 +1,4 @@
-// EUDAMED area riservata - dettagli di tutti gli UDI-DI dell'elenco filtrato (es. State = Submitted)  v4 (pagine sfogliate a mano, 30/11)
+// EUDAMED area riservata - dettagli di tutti gli UDI-DI dell'elenco filtrato (es. State = Submitted)  v5 (pagine sfogliate a mano, lettura automatica + pulsante, 30/11)
 // Pagina: https://webgate.ec.europa.eu/eudamed/secure#/devices/udiDi/management  (loggato, attore Sorin Group Italia)
 // Uso (Chrome o Edge):
 //   1) imposta il filtro State = Submitted e premi "Apply filters" (si vede "Showing 1 to 20 of N entries")
@@ -12,8 +12,10 @@
 // Legge soltanto: non modifica nulla in EUDAMED.
 (async () => {
   if (!/webgate\.ec\.europa\.eu$/.test(location.hostname)) { alert("Apri EUDAMED area riservata e rilancia."); return; }
-  if (window.__eudDet2) { console.log("Script gia attivo."); return; }
-  window.__eudDet2 = true;
+  // versione 5: se una versione precedente e ancora attiva in questa scheda, ricarica la pagina (F5) e rilancia
+  if (window.__eudDet5) { console.log("Script v5 gia attivo: usa il pannello in basso a destra."); return; }
+  if (window.__eudDet2) console.warn("Una versione precedente dello script e attiva in questa scheda: se qualcosa non va, premi F5, rimetti il filtro e rilancia.");
+  window.__eudDet5 = true;
   const KEY = "eudamed_dettagli_v2", IDLE = 3000;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const N = (s) => (s || "").replace(/\s+/g, " ").trim();
@@ -50,7 +52,7 @@
     for (const tr of document.querySelectorAll("tr")) {
       const t = N(tr.innerText);
       const mb = t.match(/Basic UDI-DI code\s*:\s*([A-Z0-9+\-*.\/]+)/i); if (mb) { basic = mb[1].replace(/,$/, ""); continue; }
-      const a = tr.querySelector("a[href*='/devices/udidi/management/view/']"); if (!a) continue;
+      const a = tr.querySelector("a[href*='/udidi/management/view/'], a[href*='/udiDi/management/view/']"); if (!a) continue;
       const tds = [...tr.querySelectorAll("td")].map((td) => N(td.innerText));
       out.push({ href: a.getAttribute("href").replace(/^.*#/, "#"), udi: (t.match(/\b\d{14}\b/) || [""])[0], tradeName: tds[1] || "", ref: tds[2] || "",
         emdn: tds[3] || "", date: tds[4] || "", status: tds[5] || "", state: tds[6] || "", basic });
@@ -64,20 +66,23 @@
     // raccolta MANUALE: tu passi alla pagina successiva (Next), lo script legge ogni pagina che compare
     const box = document.createElement("div");
     box.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:99999;background:#fff;border:2px solid #2e7d32;border-radius:6px;padding:8px 10px;font:13px sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);max-width:280px";
-    box.innerHTML = '<b>Raccolta codici EUDAMED</b><div id="eudCnt" style="margin:4px 0"></div><div style="color:#555">Premi <b>Next</b> nell\'elenco per ogni pagina. Alla fine premi:</div><button id="eudGo" type="button" style="margin-top:6px">Avvia dettagli</button>';
+    box.innerHTML = '<b>Raccolta codici EUDAMED</b><div id="eudCnt" style="margin:4px 0"></div><div style="color:#555">Premi <b>Next</b> nell\'elenco per ogni pagina (si legge da sola; se il numero non sale premi "Leggi questa pagina").</div><button id="eudRd" type="button" style="margin-top:6px">Leggi questa pagina</button> <button id="eudGo" type="button" style="margin-top:6px">Avvia dettagli</button>';
     document.body.appendChild(box);
     const cnt = box.querySelector("#eudCnt");
     let viste = new Set(), ultima = "";
-    const aggiorna = () => {
-      const righe = leggiPagina(); const f = righe.map((x) => x.udi).join("|");
+    const aggiorna = () => { try {
+      const righe = leggiPagina(); const f = righe.map((x) => x.href).join("|");
       if (f && f !== ultima) { ultima = f; for (const r of righe) if (!st.links.some((x) => x.href === r.href)) st.links.push(r); viste.add(f); persist();
         console.log("Pagina letta: " + righe.length + " codici (totale " + st.links.length + "/" + (totPag || "?") + ")"); }
-      cnt.textContent = "Codici raccolti: " + st.links.length + " / " + (totPag || "?") + "  (pagine lette: " + viste.size + ")";
-    };
+      cnt.textContent = "Codici raccolti: " + st.links.length + " / " + (totPag || "?") + "  (pagine lette: " + viste.size + ", righe visibili ora: " + righe.length + ")";
+    } catch (e) { cnt.textContent = "Errore lettura: " + e.message; console.error(e); } };
     aggiorna();
     await new Promise((res) => {
       const t = setInterval(aggiorna, 800);
-      box.querySelector("#eudGo").onclick = () => { clearInterval(t); res(); };
+      const mo = new MutationObserver(() => { clearTimeout(mo.__t); mo.__t = setTimeout(aggiorna, 400); });
+      mo.observe(document.body, { childList: true, subtree: true });
+      box.querySelector("#eudRd").onclick = () => { ultima = ""; aggiorna(); };
+      box.querySelector("#eudGo").onclick = () => { clearInterval(t); mo.disconnect(); res(); };
     });
     box.remove();
     console.log("Link raccolti: " + st.links.length + (totPag ? " (attesi " + totPag + ")" : ""));
