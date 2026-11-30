@@ -1,4 +1,4 @@
-// EUDAMED area riservata - dettagli di tutti gli UDI-DI dell'elenco filtrato (es. State = Submitted)  v2 (da pagina salvata 30/11)
+// EUDAMED area riservata - dettagli di tutti gli UDI-DI dell'elenco filtrato (es. State = Submitted)  v3 (paginazione corretta, 30/11)
 // Pagina: https://webgate.ec.europa.eu/eudamed/secure#/devices/udiDi/management  (loggato, attore Sorin Group Italia)
 // Uso (Chrome o Edge):
 //   1) imposta il filtro State = Submitted e premi "Apply filters" (si vede "Showing 1 to 20 of N entries")
@@ -58,7 +58,8 @@
     return out;
   };
   const firma = () => leggiPagina().map((x) => x.udi).join("|");
-  if (!st.links.length) {
+  const totPag = +((document.body.innerText.match(/of\s+(\d+)\s+entries/i) || [, 0])[1]);
+  if (!st.links.length || (/devices\/udiDi\/management/i.test(location.hash) && totPag > st.links.length)) {
     if (!/devices\/udiDi\/management/i.test(location.hash)) { alert("Apri l'elenco (Manage your device details) con il filtro State = Submitted e rilancia."); return; }
     const tot = (document.body.innerText.match(/of\s+(\d+)\s+entries/i) || [, "?"])[1];
     console.log("%cFase 1: raccolgo i link dall'elenco (" + tot + " voci)...", "font-weight:bold");
@@ -66,7 +67,8 @@
       const righe = leggiPagina();
       for (const r of righe) if (!st.links.some((x) => x.href === r.href)) st.links.push(r);
       console.log("Pagina " + p + ": " + righe.length + " codici (totale " + st.links.length + ")");
-      const next = document.querySelector("#udidis-pagination li.next button, #udidis-pagination .next button");
+      const next = document.querySelector("nav[aria-label='udidis-pagination'] li.next button") || document.querySelector("ul.pagination li.next button")
+        || [...document.querySelectorAll("button")].find((b) => /^\s*next\s*$/i.test(b.textContent) && b.offsetParent !== null);
       if (!next || next.disabled || next.closest("li.disabled")) break;
       const prima = firma(); next.click();
       for (let k = 0; k < 60 && firma() === prima; k++) await sleep(500);
