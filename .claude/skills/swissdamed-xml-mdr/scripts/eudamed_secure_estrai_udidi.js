@@ -52,7 +52,10 @@
         const emdn = blk.find((x) => /^[A-Z]\d{2,12}$/.test(x)) || "";
         const status = blk.find((x) => /on the (eu )?market|not intended|no longer/i.test(x)) || "";
         const state = blk.find((x) => /^(registered|submitted|draft|discarded|rejected|cancelled|in progress)/i.test(x)) || "";
-        const resto = blk.filter((x) => ![data, emdn, status, state].includes(x) && !/^\d{14}$/.test(x));
+        const unica = blk.map((x) => x.match(/^(\d{4}-\d{2}-\d{2}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4})\s+(On the EU market|Not intended for the EU market|No longer placed on the EU market)\s+(\w[\w ]*)$/i)).find(Boolean);
+        const resto = blk.filter((x) => ![data, emdn, status, state].includes(x) && !/^\d{14}$/.test(x) && !(unica && x === unica[0]));
+        if (unica) { righe.set(udi, { udiDi: udi, tradeName: resto[0] || "", reference: resto[1] || "", emdn, date: unica[1], status: unica[2], state: unica[3],
+          basic, deviceName: nome, riskClass: classe, legislation: reg }); n++; continue; }
         righe.set(udi, { udiDi: udi, tradeName: resto[0] || "", reference: resto[1] || "", emdn, date: data, status, state,
           basic, deviceName: nome, riskClass: classe, legislation: reg });
         n++;
