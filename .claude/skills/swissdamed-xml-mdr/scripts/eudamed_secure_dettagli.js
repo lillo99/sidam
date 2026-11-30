@@ -1,4 +1,4 @@
-// EUDAMED area riservata - dettagli di tutti gli UDI-DI dell'elenco filtrato (es. State = Submitted)  v5 (pagine sfogliate a mano, lettura automatica + pulsante, 30/11)
+// EUDAMED area riservata - dettagli di tutti gli UDI-DI dell'elenco filtrato (es. State = Submitted)  v6 (solo TD01 non ancora in Swissdamed; pagine sfogliate a mano, 30/11)
 // Pagina: https://webgate.ec.europa.eu/eudamed/secure#/devices/udiDi/management  (loggato, attore Sorin Group Italia)
 // Uso (Chrome o Edge):
 //   1) imposta il filtro State = Submitted e premi "Apply filters" (si vede "Showing 1 to 20 of N entries")
@@ -41,6 +41,7 @@
     console.log("Salvata parte " + parte + " (" + buf.length + " codici). Totale fatti: " + Object.keys(st.fatti).length + "/" + st.links.length);
     buf = []; };
   window.stop = () => { fermo = true; console.log("Fermo dopo il codice corrente..."); };
+  window.tutti = () => { window.__eudTutti = true; console.log("Scarichero i dettagli di TUTTI i codici raccolti."); };
   window.reset = () => { localStorage.removeItem(KEY); console.log("Progressi cancellati: rilancia lo script dall'elenco."); };
 
   // ---- FASE 1: raccolta link dall'elenco ----
@@ -91,7 +92,12 @@
 
   // ---- FASE 2: dettagli ----
   console.log("%cFase 2: apro i dettagli uno per uno...", "font-weight:bold");
-  const daFare = st.links.filter((x) => !st.fatti[x.href]);
+  // solo i codici NON ancora in Swissdamed: TD01 Mirandola (5 Basic UDI-DI). TD02, EasyFlow e RCS sono gia caricati.
+  // Per scaricare tutto: scrivi  tutti()  in Console prima di premere "Avvia dettagli".
+  const TD01 = ["8033178CANCARTESB", "8033178CANCPLCSTX", "8033178CANCPLARTP", "8033178CANCVENOUX", "8033178CANCVENTV9"];
+  const filtroBasic = window.__eudTutti ? null : TD01;
+  const daFare = st.links.filter((x) => !st.fatti[x.href] && (!filtroBasic || filtroBasic.includes(x.basic)));
+  console.log("Codici da scaricare: " + daFare.length + (filtroBasic ? " (solo TD01: " + TD01.join(", ") + ")" : " (tutti)"));
   let i = 0;
   for (const l of daFare) {
     if (fermo) break;
