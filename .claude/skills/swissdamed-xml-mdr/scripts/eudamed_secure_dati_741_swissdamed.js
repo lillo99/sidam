@@ -1,10 +1,10 @@
 // EUDAMED area riservata (loggato) - dati completi per Swissdamed dei 741 PTS legacy risultati NON presenti in Swissdamed (confronto del 30/11)
 // Codici: PTS legacy MDD registrati in EUDAMED tra giugno e il 06/11 (dettaglio per data nel file swissdamed_MANCANTI_741).
-// Dopo il ricontrollo in Swissdamed useremo solo quelli davvero mancanti (gli altri vengono scartati in fase di XML).
+// Ricontrollo in Swissdamed del 01/12: tutti i 741 sono da caricare.
 // Uso (Chrome o Edge): pagina https://webgate.ec.europa.eu/eudamed/secure#/devices/udiDi/management (attore Sorin Group Italia)
 //   F12 -> Console -> incolla -> Invio. Non serve sfogliare nulla: chiama direttamente i servizi dati di EUDAMED per ogni codice.
-// Salva un file ogni 100 codici e alla fine: eudamed_secure_dati_741_parteN_<n>.json (mandami tutte le parti).
-// Se si interrompe: rilancia, riparte dai mancanti. Comandi: stop() | salva() | reset()
+// Alla fine scarica UN SOLO file: eudamed_secure_dati_741_<n>.json (stop() ferma e scarica quanto letto).
+// Se si interrompe: rilancia (riparte da capo, ~5-10 minuti). Comandi: stop() | salva()
 // Se compare "accesso negato": clicca nel menu "Manage your device details", riprova da solo.
 // Legge soltanto: non modifica nulla in EUDAMED.
 (async () => {
@@ -13,6 +13,7 @@
   const API = location.origin + "/eudamed/secure/api/devices", L = "languageIso2Code=en", KEY = "eudamed_dati_741_v1";
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let fermo = false, buf = [];
+  const tutti = [];
   const st = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
   st.fatti = st.fatti || {}; st.err = st.err || {}; st.parte = st.parte || 0;
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
@@ -32,15 +33,16 @@
   };
   const lista = (j) => Array.isArray(j) ? j : (j && (j.content || j.items)) || [];
   const dl = (nome, obj) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: "application/json" })); a.download = nome; document.body.appendChild(a); a.click(); a.remove(); };
-  window.salva = () => { if (!buf.length) return; st.parte++; persist();
-    dl("eudamed_secure_dati_741_parte" + st.parte + "_" + buf.length + ".json", { source: "EUDAMED secure - dati per Swissdamed", exportedAt: new Date().toISOString(), devices: buf,
+  window.salva = () => {
+    dl("eudamed_secure_dati_741_" + tutti.length + ".json", { source: "EUDAMED secure - dati per Swissdamed", exportedAt: new Date().toISOString(), devices: tutti,
       errors: Object.entries(st.err).map(([udi, error]) => ({ udi, error })) });
-    console.log("Salvata parte " + st.parte + " (" + buf.length + " codici). Fatti " + Object.keys(st.fatti).length + "/" + CODICI.length); buf = []; };
+    console.log("Salvato file unico con " + tutti.length + " codici (errori " + Object.keys(st.err).length + ")."); };
   window.stop = () => { fermo = true; console.log("Fermo..."); };
   window.reset = () => { localStorage.removeItem(KEY); console.log("Progressi cancellati: rilancia."); };
 
   const basics = {};
-  const todo = CODICI.filter((c) => !st.fatti[c[0]]);
+  st.fatti = {}; st.err = {};
+  const todo = CODICI;
   console.log("%cPasso 2: " + todo.length + " codici da scaricare (" + (CODICI.length - todo.length) + " gia fatti).", "font-weight:bold;color:#2e7d32");
   let i = 0;
   for (const [udi, ref, ul, bu] of todo) {
@@ -53,11 +55,10 @@
       if (!basics[bu]) basics[bu] = await get(API + "/basicUdiData/" + bu + "?" + L);
       const pd = detail.primaryDi && (detail.primaryDi.code || detail.primaryDi);
       if (pd && pd !== udi) throw new Error("UDI-DI diverso: " + pd);
-      buf.push({ udi, ref, version: n, detail, basic: basics[bu] });
+      tutti.push({ udi, ref, version: n, detail, basic: basics[bu] });
       st.fatti[udi] = 1; delete st.err[udi];
     } catch (e) { st.err[udi] = e.message; }
     if (i % 10 === 0) { persist(); console.log("Dati " + i + "/" + todo.length + " (errori " + Object.keys(st.err).length + ")"); }
-    if (buf.length >= 100) window.salva();
     await sleep(250);
   }
   persist(); window.salva();
